@@ -32,7 +32,7 @@ try {
 
   console.log('\nPanel APIs:');
   const st = await (await fetch(base + '/panel/api/state')).json();
-  ok('GET /panel/api/state', st?.version === '1.0.0' && st.models.length === 2);
+  ok('GET /panel/api/state', st?.version === '1.0.1' && st.models.length === 2);
   const key = st.tokens[0].key;
   ok('default token plaintext available', typeof key === 'string' && key.startsWith('pk_'));
   const acc = await (await fetch(base + '/panel/api/accounts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accessToken: 'tok_smoke_account', email: 'smoke@test.io' }) })).json();

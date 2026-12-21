@@ -62,12 +62,19 @@ export class OAuthManager {
 
   /** Handle the browser callback with ?code=&state=. */
   async handleCallback(code, state) {
-    const entry = this.pending.get(state);
+    let flowState = state;
+    let entry = flowState ? this.pending.get(flowState) : null;
+    // Supabase sometimes omits `state` in the redirect. With a single recent
+    // pending flow, fall back to its verifier so sign-in still completes.
+    if (!entry && !flowState) {
+      const recent = [...this.pending.entries()].filter(([, v]) => Date.now() - v.createdAt < 10 * 60000).at(-1);
+      if (recent) { flowState = recent[0]; entry = recent[1]; }
+    }
     if (!entry) {
       this.status = { state: 'error', error: 'Invalid or expired sign-in state. Start again.', updatedAt: Date.now() };
       return { ok: false, error: this.status.error };
     }
-    this.pending.delete(state);
+    this.pending.delete(flowState);
     try {
       const cfg = await this._config();
       const authUrl = (cfg.authUrl || cfg.supabaseUrl).replace(/\/+$/, '');
