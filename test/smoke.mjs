@@ -66,6 +66,8 @@ try {
   const chat = await post('/v1/chat/completions', { model: 'deepseek-v4.1-flash-1214', messages: [{ role: 'user', content: 'hi' }] });
   ok('POST /v1/chat/completions (non-stream)', chat.status === 200 && chat.json?.choices?.[0]?.message?.content === 'Hello world');
   ok('usage present in non-stream', chat.json?.usage?.prompt_tokens === 10);
+  const mc = mock.calls.filter((c) => c.url === '/api/perch-terminal/model-call').at(-1);
+  ok('upstream request wrapper used', !!mc?.body?.request?.messages?.length);
   const chatS = await post('/v1/chat/completions', { model: 'deepseek-v4.1-flash-1214', stream: true, messages: [{ role: 'user', content: 'hi' }] });
   ok('POST /v1/chat/completions (stream)', chatS.status === 200 && chatS.text.includes('"object":"chat.completion.chunk"') && chatS.text.trim().endsWith('[DONE]'));
   ok('reasoning in stream', chatS.text.includes('reasoning_content'));

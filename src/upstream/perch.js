@@ -129,23 +129,18 @@ export class PerchClient {
   async startModelCall(account, payload, signal) {
     const runId = account.runId || (account.runId = crypto.randomUUID());
     const body = {
+      request: payload.request || { messages: [] },
       lane: 'chat',
-      messages: payload.messages,
       runId,
       strictManual: false,
+      raceMode: null,
       preferredModelId: null,
       avoidModelIds: [],
       attribution: null,
       clientSurface: 'web',
       ...payload.extra
     };
-    if (payload.tools?.length) body.tools = payload.tools;
     if (payload.manualModelOptionId) body.manualModelOptionId = payload.manualModelOptionId;
-    if (payload.reasoning) body.reasoning = payload.reasoning;
-    if (payload.maxOutputTokens) body.maxOutputTokens = payload.maxOutputTokens;
-    if (payload.temperature != null) body.temperature = payload.temperature;
-    if (payload.toolChoice) body.toolChoice = payload.toolChoice;
-    if (payload.responseFormat) body.responseFormat = payload.responseFormat;
     return this._fetch('/api/perch-terminal/model-call', { method: 'POST', account, body, stream: true, signal });
   }
 

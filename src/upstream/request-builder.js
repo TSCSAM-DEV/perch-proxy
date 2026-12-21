@@ -46,26 +46,26 @@ export function buildPerchPayload(req) {
   else if (req.reasoning?.enabled === true) reasoning.enableThinking = true;
   if (effort && reasoning.enableThinking !== false) reasoning.effort = effort;
 
-  const payload = {
+  // Perch's model-call endpoint expects the inference payload under a `request` object.
+  // Option ids, lane, runId and turn-ticket metadata live at the top level.
+  const request = {
     messages,
-    manualModelOptionId: optionId,
-    reasoning: Object.keys(reasoning).length ? reasoning : undefined,
-    extra: {}
+    reasoning: Object.keys(reasoning).length ? reasoning : undefined
   };
   if (req.tools?.length) {
-    payload.tools = req.tools.map((t) => ({
+    request.tools = req.tools.map((t) => ({
       type: 'function',
       function: { name: t.name, description: t.description || '', parameters: t.parameters || { type: 'object', properties: {} } }
     }));
     if (req.tool_choice && req.tool_choice !== 'auto') {
-      payload.toolChoice = req.tool_choice === 'required' ? 'required' : req.tool_choice === 'none' ? 'none' : req.tool_choice;
+      request.toolChoice = req.tool_choice === 'required' ? 'required' : req.tool_choice === 'none' ? 'none' : req.tool_choice;
     }
   }
-  if (req.max_tokens) payload.maxOutputTokens = Math.min(req.max_tokens, model.max_output_tokens);
-  if (req.temperature != null) payload.temperature = req.temperature;
-  if (req.response_format?.type === 'json_object') payload.responseFormat = { type: 'json_object' };
-  else if (req.response_format?.type === 'json_schema') payload.responseFormat = { type: 'json_schema', json_schema: { name: req.response_format.name, schema: req.response_format.schema, strict: req.response_format.strict } };
-  return payload;
+  if (req.max_tokens) request.maxOutputTokens = Math.min(req.max_tokens, model.max_output_tokens);
+  if (req.temperature != null) request.temperature = req.temperature;
+  if (req.response_format?.type === 'json_object') request.responseFormat = { type: 'json_object' };
+  else if (req.response_format?.type === 'json_schema') request.responseFormat = { type: 'json_schema', json_schema: { name: req.response_format.name, schema: req.response_format.schema, strict: req.response_format.strict } };
+  return { request, manualModelOptionId: optionId, extra: {} };
 }
 
 function buildContent(m) {

@@ -251,6 +251,7 @@ test('integration: /v1/chat/completions stream emits reasoning then text then us
     // upstream payload had manualModelOptionId
     const mc = mock.calls.filter((c) => c.url === '/api/perch-terminal/model-call').at(-1);
     assert.equal(mc.body.manualModelOptionId, 'deepseek-flash-starter');
+    assert.ok(mc.body.request.messages.length > 0);
     assert.equal(mc.headers['x-perch-turn-ticket'], 'tkt_123');
   } finally { await ctx.close(); }
 });
