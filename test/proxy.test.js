@@ -673,3 +673,31 @@ test('integration: OAuth callback exchanges code and stores the account', async 
     assert.equal(calls.length, 1);
   } finally { await ctx.close(); }
 });
+
+test('integration: auth-session.json bootstrap imports a CLI session on startup', async () => {
+  const mock = createMockPerch();
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'perch-test-'));
+  const upstream = await mock.start();
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  await fs.writeFile(path.join(dataDir, 'auth-session.json'), JSON.stringify({
+    version: 1,
+    appUrl: 'https://chat.perchai.app',
+    accessToken: 'tok_from_cli_session',
+    refreshToken: 'rt_from_cli',
+    expiresAt,
+    email: 'cli@test.io',
+    updatedAt: new Date().toISOString()
+  }), { mode: 0o600 });
+  const app = await startServer({ dataDir, upstream, port: 0, logLevel: 'silent' });
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  try {
+    const st = await (await fetch(base + '/panel/api/state')).json();
+    assert.equal(st.accounts.length, 1);
+    assert.equal(st.accounts[0].label, 'cli@test.io');
+    assert.equal(st.accounts[0].hasRefreshToken, true);
+    const r = await post(base, '/v1/chat/completions', { model: 'deepseek-v4.1-flash-1214', messages: [{ role: 'user', content: 'hi' }] });
+    assert.equal(r.status, 200);
+    const mc = mock.calls.filter((c) => c.url === '/api/perch-terminal/model-call').at(-1);
+    assert.equal(mc.headers.authorization, 'Bearer tok_from_cli_session');
+  } finally { await app.close(); await mock.close(); await fs.rm(dataDir, { recursive: true, force: true }); }
+});

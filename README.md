@@ -30,6 +30,8 @@ Then open the panel at [http://127.0.0.1:8789](http://127.0.0.1:8789).
 
 Click **+ Add Account** in the Accounts page and sign in with Google or GitHub. The browser returns to the proxy panel with the session saved. You can also paste an access token or the contents of `~/.perch/cli-auth-session.json` from the official Perch CLI.
 
+If you already have a Perch CLI session file, you can copy it into the proxy data directory as `auth-session.json` instead of signing in again — the panel loads it on startup.
+
 ### Options
 
 ```bash

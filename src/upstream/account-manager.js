@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { atomicWrite, readJson } from '../core/config.js';
 import { uid } from '../core/util.js';
 import { ApiError } from '../core/errors.js';
@@ -42,6 +43,33 @@ export class AccountManager {
   async init() {
     const saved = await readJson(this.config.accountsPath, null);
     if (saved && Array.isArray(saved.accounts)) this.accounts = saved.accounts;
+    // Bootstrap from an official Perch CLI session file placed in the data dir.
+    // This is the reliable fallback when the browser OAuth exchange is blocked.
+    const bootstrap = await readJson(path.join(this.config.dataDir, 'auth-session.json'), null);
+    if (bootstrap?.accessToken && !this.accounts.some((a) => a.accessToken === bootstrap.accessToken)) {
+      const now = Date.now();
+      this.accounts.push({
+        id: uid('acc_'),
+        label: bootstrap.email || 'imported CLI session',
+        accessToken: bootstrap.accessToken,
+        refreshToken: bootstrap.refreshToken || null,
+        expiresAt: bootstrap.expiresAt || null,
+        tokenIssuedAt: bootstrap.updatedAt ? Date.parse(bootstrap.updatedAt) || now : now,
+        priority: this.accounts.length,
+        enabled: true,
+        cooldownUntil: 0,
+        cooldownModels: {},
+        requests: 0,
+        errors: 0,
+        lastUsed: 0,
+        lastError: null,
+        needsLogin: false,
+        accountData: null,
+        addedAt: now
+      });
+      await this.save();
+      this.log?.info('imported Perch CLI session from auth-session.json');
+    }
     this.stats = await readJson(this.config.statsPath, this.stats);
     for (const acc of this.accounts) {
       acc.cooldownUntil = acc.cooldownUntil || 0;
