@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perch Proxy</title>
+<link rel="stylesheet" href="/assets/style.css">
+<script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand"><span class="mark">P</span><span>Perch Proxy</span></div>
+    <nav>
+      <a href="/" data-nav="overview">Overview</a>
+      <a href="/accounts" data-nav="accounts">Accounts</a>
+      <a href="/tokens" data-nav="tokens">API Tokens</a>
+      <a href="/models" data-nav="models">Models</a>
+      <a href="/docs" data-nav="docs">Connect</a>
+    </nav>
+    <div class="side-foot">
+      <button id="theme-toggle" class="ghost" type="button">Dark mode</button>
+      <button id="about-btn" class="ghost" type="button">About</button>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+</body>
+</html>

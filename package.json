@@ -1,0 +1,30 @@
+{
+  "name": "perch-proxy",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Local high-performance OpenAI and Anthropic compatible API proxy for Perch AI (DeepSeek V4.1 Flash 1214 & Unfiltered)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/server.js",
+  "bin": {
+    "perch-proxy": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/smoke.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "perchai",
+    "proxy",
+    "openai",
+    "anthropic",
+    "mcp",
+    "bridge",
+    "deepseek"
+  ]
+}
