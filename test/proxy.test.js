@@ -635,3 +635,41 @@ test('integration: expired account token is refreshed via refresh_token and requ
     assert.equal(mc.headers.authorization, 'Bearer tok_refreshed_new');
   } finally { await app.close(); await mock.close(); await fs.rm(dataDir, { recursive: true, force: true }); }
 });
+
+
+test('integration: OAuth callback exchanges code and stores the account', async () => {
+  const holder = {};
+  const mock = createMockPerch({
+    scenario: (req, body, path) => {
+      if (path === '/api/perch-terminal/cli-auth/config') {
+        return { authConfig: { status: 200, body: { ok: true, supabaseUrl: holder.base, supabaseAnonKey: 'anon', authUrl: holder.base } } };
+      }
+      if (path === '/auth/v1/token') {
+        return { pkce: { access_token: 'tok_oauth_new', refresh_token: 'rt_oauth', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'oauth@test.io' } } };
+      }
+      return null;
+    }
+  });
+  holder.base = await mock.start();
+  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'perch-test-'));
+  const app = await startServer({ dataDir, upstream: holder.base, port: 0, logLevel: 'silent' });
+  const ctx = { app, base: `http://127.0.0.1:${app.server.address().port}`, close: async () => { await app.close(); await mock.close(); await fs.rm(dataDir, { recursive: true, force: true }); } };
+  try {
+    const start = await (await fetch(ctx.base + '/panel/api/oauth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'google' }) })).json();
+    const u = new URL(start.url);
+    const r = await fetch(`${ctx.base}/panel/oauth/callback?code=abc123&state=${encodeURIComponent(u.searchParams.get('state'))}`, { redirect: 'manual' });
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-type'), /text\/html/);
+    const html = await r.text();
+    assert.match(html, /Signed in/);
+    const st = await (await fetch(ctx.base + '/panel/api/oauth/status')).json();
+    assert.equal(st.state, 'done');
+    assert.ok(st.accountId);
+    const state = await (await fetch(ctx.base + '/panel/api/state')).json();
+    assert.equal(state.accounts.length, 1);
+    const newAcc = state.accounts.find((a) => a.id === st.accountId);
+    assert.equal(newAcc.summary.email, 'test@example.com');
+    const calls = mock.calls.filter((c) => c.url.startsWith('/auth/v1/token'));
+    assert.equal(calls.length, 1);
+  } finally { await ctx.close(); }
+});

@@ -37,7 +37,7 @@ export function cleanErrorMessage(raw) {
 export async function handlePanel(req, res, ctx) {
   const { pathname, url, log, readBody, sendJson } = ctx;
 
-  if (pathname.startsWith('/panel/api/')) {
+  if (pathname.startsWith('/panel/api/') || pathname === '/panel/oauth/callback') {
     try {
       return await panelApi(req, res, pathname, url, ctx);
     } catch (err) {
@@ -73,7 +73,7 @@ function getOAuth(ctx) {
   if (!m) {
     m = new OAuthManager({
       appUrl: ctx.config.upstream,
-      proxyBase: `http://${ctx.config.host === '0.0.0.0' ? '127.0.0.1' : ctx.config.host}:${ctx.config.port}`,
+      proxyBase: ctx.proxyBaseRef?.value || ctx.proxyBase || `http://${ctx.config.host === '0.0.0.0' ? '127.0.0.1' : ctx.config.host}:${ctx.config.port}`,
       logger: ctx.log,
       accountManager: ctx.accounts,
       client: ctx.bridge?.client || null
@@ -86,7 +86,7 @@ function getOAuth(ctx) {
 async function panelApi(req, res, pathname, url, ctx) {
   const { accounts, tokens, config, readBody, sendJson, log, bridge } = ctx;
   const method = req.method;
-  const route = pathname.slice('/panel/api'.length);
+  const route = pathname.startsWith('/panel/api/') ? pathname.slice('/panel/api'.length) : pathname.slice('/panel'.length);
 
   // ---------- OAuth callback (browser redirect from Supabase) ----------
   if (route === '/oauth/callback' && method === 'GET') {

@@ -227,6 +227,7 @@ function addAccountModal() {
       pollOAuth();
     } catch (err) { status.textContent = err.message; }
   });
+  // Support the CLI-style auth file pasted into the token box.
   $('#acc-save').onclick = async () => {
     let token = $('#acc-token').value.trim();
     let refresh = $('#acc-refresh').value.trim() || null;

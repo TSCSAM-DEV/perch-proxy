@@ -35,7 +35,9 @@ export function createMockPerch({ scenario } = {}) {
     }
     if (path === '/auth/v1/token') {
       const grant = url.searchParams.get('grant_type');
+      if (sc?.pkce && grant === 'pkce') return sendJson(200, sc.pkce);
       if (sc?.refresh && grant === 'refresh_token') return sendJson(200, sc.refresh);
+      if (sc?.ticket && grant === 'pkce') return sendJson(200, sc.ticket.body);
       return sendJson(400, { error: 'unsupported_grant_type' });
     }
     if (path === '/api/perchai/account') {

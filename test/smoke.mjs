@@ -47,6 +47,8 @@ try {
   await fetch(`${base}/panel/api/tokens/${newTok.id}`, { method: 'DELETE' });
   ok('DELETE /panel/api/tokens/:id', true);
   ok('GET /panel/api/oauth/status', (await (await fetch(base + '/panel/api/oauth/status')).json()).state === 'idle');
+  const cb = await fetch(base + '/panel/oauth/callback?code=bad&state=invalid', { redirect: 'manual' });
+  ok('GET /panel/oauth/callback returns HTML', cb.status === 200 && (cb.headers.get('content-type') || '').includes('text/html'));
 
   const post = async (p, body, headers = {}) => {
     const r = await fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });

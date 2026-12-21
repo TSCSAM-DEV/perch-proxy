@@ -85,7 +85,7 @@ function flatModels() {
   }));
 }
 
-export function createApp({ config, logger, accounts, tokens, bridge, bus, oauthState }) {
+export function createApp({ config, logger, accounts, tokens, bridge, bus, oauthState, proxyBaseRef }) {
   const log = logger;
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -111,8 +111,9 @@ export function createApp({ config, logger, accounts, tokens, bridge, bus, oauth
 
       // ---- panel ----
       if (pathname === '/' || pathname === '/accounts' || pathname === '/tokens' || pathname === '/models' || pathname === '/docs'
+        || pathname === '/panel/oauth/callback'
         || pathname === '/favicon.ico' || pathname.startsWith('/assets/') || pathname.startsWith('/panel/api/')) {
-        return handlePanel(req, res, { pathname, url, config, accounts, tokens, bridge, bus, log, readBody, sendJson, client: bridge.client, oauthState });
+        return handlePanel(req, res, { pathname, url, config, accounts, tokens, bridge, bus, log, readBody, sendJson, client: bridge.client, oauthState, proxyBaseRef });
       }
 
       // ---- API ----
@@ -286,6 +287,7 @@ async function streamResponse({ req, res, api, reqNorm, controller, bridge, conf
 
 export async function startServer(overrides = {}) {
   const config = { ...(await loadConfig()), ...overrides };
+  if (overrides.port === 0) config.port = 0;
   if (overrides.dataDir && !overrides.accountsPath) {
     config.accountsPath = path.join(overrides.dataDir, 'accounts.json');
     config.tokensPath = path.join(overrides.dataDir, 'tokens.json');
@@ -306,7 +308,8 @@ export async function startServer(overrides = {}) {
   }, Math.max(60000, Number(config.accountRefreshMs) || 300000));
   refreshTimer.unref?.();
 
-  const server = createApp({ config, logger: log, accounts, tokens, bridge, bus, client, oauthState });
+  const proxyBaseRef = { value: null };
+  const server = createApp({ config, logger: log, accounts, tokens, bridge, bus, client, oauthState, proxyBaseRef });
   server.requestTimeout = config.requestTimeoutMs;
   server.headersTimeout = config.requestTimeoutMs + 10000;
   server.keepAliveTimeout = 65000;
@@ -314,6 +317,10 @@ export async function startServer(overrides = {}) {
     server.once('error', reject);
     server.listen(config.port, config.host, resolve);
   });
+  const boundPort = server.address()?.port || config.port;
+  config.port = boundPort;
+  const proxyBase = `http://${config.host === '0.0.0.0' ? '127.0.0.1' : config.host}:${boundPort}`;
+  proxyBaseRef.value = proxyBase;
   log.info(`Perch Proxy v${VERSION} listening on http://${config.host}:${config.port}`);
   return { server, config, accounts, tokens, bridge, log, bus, close: () => new Promise((r) => { clearInterval(refreshTimer); server.close(() => r()); server.closeAllConnections?.(); }) };
 }
