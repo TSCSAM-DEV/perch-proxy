@@ -33,7 +33,7 @@ export function createMockPerch({ scenario } = {}) {
       if (sc?.authConfig) return sendJson(sc.authConfig.status || 200, sc.authConfig.body);
       return sendJson(200, { ok: true, supabaseUrl: 'https://sb.example.co', supabaseAnonKey: 'anon', providers: ['google', 'github'], authUrl: 'https://sb.example.co' });
     }
-    if (path === '/auth/v1/token') {
+    if (path === '/data-edge/auth/v1/token' || path === '/auth/v1/token') {
       const grant = url.searchParams.get('grant_type');
       if (sc?.pkce && grant === 'pkce') return sendJson(200, sc.pkce);
       if (sc?.refresh && grant === 'refresh_token') return sendJson(200, sc.refresh);

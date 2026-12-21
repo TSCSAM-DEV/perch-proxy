@@ -591,8 +591,7 @@ test('integration: OAuth start returns a Supabase authorize URL with PKCE', asyn
     const r = await (await fetch(ctx.base + '/panel/api/oauth/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'google' }) })).json();
     assert.equal(r.ok, true);
     const u = new URL(r.url);
-    assert.equal(u.origin, 'https://sb.example.co');
-    assert.equal(u.pathname, '/auth/v1/authorize');
+    assert.equal(u.pathname, '/data-edge/auth/v1/authorize');
     assert.equal(u.searchParams.get('provider'), 'google');
     assert.equal(u.searchParams.get('code_challenge_method'), 's256');
     assert.ok(u.searchParams.get('redirect_to').endsWith('/panel/oauth/callback'));
@@ -608,7 +607,7 @@ test('integration: expired account token is refreshed via refresh_token and requ
       if (path === '/api/perch-terminal/cli-auth/config') {
         return { authConfig: { status: 200, body: { ok: true, supabaseUrl: holder.base, supabaseAnonKey: 'anon', authUrl: holder.base } } };
       }
-      if (path === '/auth/v1/token') {
+      if (path === '/auth/v1/token' || path === '/data-edge/auth/v1/token') {
         return { refresh: { access_token: 'tok_refreshed_new', refresh_token: 'rt_new', expires_at: Math.floor(Date.now() / 1000) + 3600 } };
       }
       if (path === '/api/perch-terminal/model-call') {
@@ -628,7 +627,7 @@ test('integration: expired account token is refreshed via refresh_token and requ
     assert.equal(r.status, 200);
     assert.equal(r.json.choices[0].message.content, 'refreshed ok');
     assert.equal(app.accounts.get(acc.id).refreshToken, 'rt_new');
-    const calls = mock.calls.filter((c) => c.url.startsWith('/auth/v1/token'));
+    const calls = mock.calls.filter((c) => c.url.includes('/auth/v1/token'));
     assert.equal(calls.length, 1);
     assert.equal(calls[0].body.refresh_token, 'rt_old');
     const mc = mock.calls.filter((c) => c.url === '/api/perch-terminal/model-call').at(-1);
@@ -644,7 +643,7 @@ test('integration: OAuth callback exchanges code and stores the account', async 
       if (path === '/api/perch-terminal/cli-auth/config') {
         return { authConfig: { status: 200, body: { ok: true, supabaseUrl: holder.base, supabaseAnonKey: 'anon', authUrl: holder.base } } };
       }
-      if (path === '/auth/v1/token') {
+      if (path === '/auth/v1/token' || path === '/data-edge/auth/v1/token') {
         return { pkce: { access_token: 'tok_oauth_new', refresh_token: 'rt_oauth', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'oauth@test.io' } } };
       }
       return null;
@@ -670,7 +669,7 @@ test('integration: OAuth callback exchanges code and stores the account', async 
     assert.equal(state.accounts.length, 1);
     const newAcc = state.accounts.find((a) => a.id === st.accountId);
     assert.equal(newAcc.summary.email, 'test@example.com');
-    const calls = mock.calls.filter((c) => c.url.startsWith('/auth/v1/token'));
+    const calls = mock.calls.filter((c) => c.url.includes('/auth/v1/token'));
     assert.equal(calls.length, 1);
   } finally { await ctx.close(); }
 });

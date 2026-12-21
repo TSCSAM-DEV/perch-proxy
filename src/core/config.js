@@ -2,7 +2,7 @@ import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs/promises';
 
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 
 const DEFAULTS = {
   host: '127.0.0.1',

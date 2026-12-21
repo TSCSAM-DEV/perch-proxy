@@ -37,6 +37,23 @@ export class OAuthManager {
     return json;
   }
 
+  /**
+   * The site's publishable key is registered on the edge gateway, not directly on
+   * Supabase (a direct token exchange returns 401 "Unregistered API key"). The
+   * official web client rewrites Supabase auth URLs to the app origin's /data-edge
+   * prefix; do the same here for authorize and token exchange.
+   */
+  _authBase(cfg) {
+    const configured = String(cfg.authUrl || cfg.supabaseUrl || '').replace(/\/+$/, '');
+    try {
+      const configuredUrl = new URL(configured);
+      const appUrl = new URL(this.appUrl);
+      if (configuredUrl.host === appUrl.host) return `${this.appUrl}/data-edge`;
+      if (configuredUrl.pathname === '/data-edge') return configured;
+    } catch { /* fall through */ }
+    return `${this.appUrl}/data-edge`;
+  }
+
   /** Start an OAuth flow; returns the URL to open in a browser. */
   async start(provider = 'google') {
     const cfg = await this._config();
@@ -47,7 +64,7 @@ export class OAuthManager {
     this.pending.set(state, { verifier, createdAt: Date.now() });
     // prune old pending flows
     for (const [k, v] of this.pending) if (Date.now() - v.createdAt > 10 * 60000) this.pending.delete(k);
-    const authUrl = (cfg.authUrl || cfg.supabaseUrl).replace(/\/+$/, '');
+    const authUrl = this._authBase(cfg);
     const params = new URLSearchParams({
       provider,
       redirect_to: redirectTo,
@@ -77,7 +94,7 @@ export class OAuthManager {
     this.pending.delete(flowState);
     try {
       const cfg = await this._config();
-      const authUrl = (cfg.authUrl || cfg.supabaseUrl).replace(/\/+$/, '');
+      const authUrl = this._authBase(cfg);
       let res, json;
       if (this.client) {
         const r = await this.client.postJson(`${authUrl}/auth/v1/token?grant_type=pkce`, { auth_code: code, code_verifier: entry.verifier }, { apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}` });
@@ -90,7 +107,10 @@ export class OAuthManager {
         });
         json = await res.json().catch(() => null);
       }
-      if (!res.ok || !json?.access_token) throw new Error(json?.error_description || json?.msg || json?.error || `token exchange failed (${res.status})`);
+      if (!res.ok || !json?.access_token) {
+        const detail = json?.error_description || json?.msg || json?.message || json?.error || '';
+        throw new Error(`token exchange failed (${res.status})${detail ? `: ${detail}` : ''}`);
+      }
       const session = {
         accessToken: json.access_token,
         refreshToken: json.refresh_token || null,
@@ -127,7 +147,7 @@ export async function refreshPerchSession(account, { appUrl, fetchImpl = fetch, 
     const cfgR = await get(`${base}/api/perch-terminal/cli-auth/config`, { headers: { Accept: 'application/json' } });
     const cfg = cfgR.json;
     if (!cfgR.ok || !cfg || !cfg.supabaseUrl || !cfg.supabaseAnonKey) return null;
-    const authUrl = String(cfg.authUrl || cfg.supabaseUrl).replace(/\/+$/, '');
+    const authUrl = `${base}/data-edge`;
     const tok = await get(`${authUrl}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey, Authorization: `Bearer ${cfg.supabaseAnonKey}` },
